@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173d5d">
+  <title>Daily Bread — Bible Reading Tracker</title>
+  <style>
+    :root {
+      --ink: #17324a;
+      --muted: #65768a;
+      --paper: #fffdf8;
+      --canvas: #f3f0e9;
+      --line: #e8e1d5;
+      --blue: #1d5d87;
+      --blue-dark: #173d5d;
+      --blue-soft: #e7f2f8;
+      --gold: #d99a39;
+      --gold-soft: #fff2d8;
+      --green: #2e825f;
+      --green-soft: #e6f5ed;
+      --danger: #a94642;
+      --shadow: 0 16px 40px rgba(29, 48, 62, .08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, select, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(29, 93, 135, .3); outline-offset: 2px; }
+    .site-header { position: sticky; top: 0; z-index: 20; background: var(--blue-dark); color: #fff; padding: 18px max(20px, calc((100vw - 1240px) / 2)); box-shadow: 0 2px 14px rgba(16, 43, 65, .18); }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.13); color: #ffd584; font-size: 27px; font-family: Georgia, serif; }
+    .brand h1 { font: 700 22px/1.1 Georgia, "Times New Roman", serif; margin: 0; letter-spacing: .2px; }
+    .brand p { margin: 3px 0 0; opacity: .76; font-size: 13px; }
+    .saved-note { display: flex; align-items: center; gap: 7px; color: #d6ecde; font-size: 13px; white-space: nowrap; }
+    .saved-note::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #6fc28b; }
+
+    main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 48px; }
+    .topbar { display: flex; gap: 14px; align-items: stretch; margin-bottom: 22px; }
+    .greeting { flex: 1; padding: 7px 0; }
+    .eyebrow { color: var(--blue); font-size: 11px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; }
+    .greeting h2 { margin: 3px 0 2px; font: 700 27px/1.2 Georgia, "Times New Roman", serif; }
+    .greeting p { margin: 0; color: var(--muted); }
+    .preferences { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 350px; }
+    .select-field { background: var(--paper); border: 1px solid var(--line); border-radius: 11px; padding: 7px 10px; box-shadow: 0 4px 14px rgba(50,50,50,.03); }
+    .select-field label { display: block; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; }
+    .select-field select { width: 100%; border: 0; padding: 1px 16px 0 0; color: var(--ink); background: transparent; font-weight: 750; cursor: pointer; }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 18px; padding: 4px; overflow-x: auto; background: #e6e4de; border-radius: 11px; }
+    .tab { border: 0; background: transparent; color: #5a6875; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 750; white-space: nowrap; }
+    .tab[aria-selected="true"] { color: var(--blue-dark); background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .dashboard { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(310px, .8fr); gap: 20px; align-items: start; }
+    .card { border: 1px solid var(--line); border-radius: 16px; background: var(--paper); box-shadow: var(--shadow); }
+    .card-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 19px 20px 14px; }
+    .card h3 { margin: 0; font: 700 20px/1.2 Georgia, "Times New Roman", serif; }
+    .card-head p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+    .date-pill { padding: 5px 9px; border-radius: 100px; color: var(--blue-dark); background: var(--blue-soft); font-size: 12px; font-weight: 750; white-space: nowrap; }
+    .today-list { padding: 0 20px 12px; min-height: 114px; }
+    .empty-reading { display: grid; place-items: center; min-height: 108px; border: 1px dashed #d8d2c7; border-radius: 11px; color: var(--muted); text-align: center; padding: 16px; }
+    .reading-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee9df; }
+    .reading-item:last-child { border-bottom: 0; }
+    .reading-item strong { display: block; font-size: 14px; }
+    .reading-item span { display: block; color: var(--muted); font-size: 12px; }
+    .remove-selection { width: 30px; height: 30px; border: 0; border-radius: 8px; color: var(--muted); background: #f3f0ea; font-size: 19px; line-height: 1; }
+    .remove-selection:hover { color: var(--danger); background: #fae9e8; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; padding: 15px 20px 19px; border-top: 1px solid #eee9df; }
+    .button { border: 1px solid transparent; border-radius: 9px; padding: 9px 13px; font-size: 13px; font-weight: 800; transition: transform .15s, background .15s; }
+    .button:hover { transform: translateY(-1px); }
+    .button.primary { color: #fff; background: var(--blue); }
+    .button.complete { color: #fff; background: var(--green); }
+    .button.secondary { color: var(--blue-dark); background: #fff; border-color: #cbd9e2; }
+    .button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+
+    .summary-card { overflow: hidden; }
+    .summary-card .card-head { padding-bottom: 8px; }
+    .summary-body { padding: 4px 20px 20px; }
+    .big-progress { display: flex; justify-content: space-between; align-items: flex-end; margin: 10px 0 8px; }
+    .big-progress b { font: 750 32px/1 Georgia, serif; color: var(--blue-dark); }
+    .big-progress span { color: var(--muted); font-size: 12px; padding-bottom: 4px; }
+    .meter { height: 9px; overflow: hidden; border-radius: 99px; background: #e7e5df; }
+    .meter > span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--blue), #48a7b6); transition: width .35s ease; }
+    .testament-progress { display: grid; gap: 13px; padding: 18px 0 3px; }
+    .progress-line { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; color: var(--ink); font-size: 13px; font-weight: 700; }
+    .progress-line .meter { grid-column: 1 / -1; height: 6px; }
+    .progress-line small { color: var(--muted); font-size: 12px; font-weight: 600; }
+    .motivation { margin: 17px -20px -20px; padding: 14px 20px; color: #604615; background: var(--gold-soft); font-size: 13px; }
+
+    .recent-card { grid-column: 1 / -1; }
+    .recent-list { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #eee9df; }
+    .recent-day { padding: 15px 18px; border-right: 1px solid #eee9df; min-height: 90px; }
+    .recent-day:last-child { border-right: 0; }
+    .recent-day .week-day { display: block; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+    .recent-day b { display: block; margin-top: 4px; color: var(--blue-dark); font-size: 18px; }
+    .recent-day small { display: block; color: var(--muted); font-size: 12px; }
+
+    .plan-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .book-nav { position: sticky; top: 16px; overflow: hidden; }
+    .book-nav h3 { padding: 18px 18px 12px; }
+    .testament-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; border: 0; border-top: 1px solid #eee9df; padding: 12px 17px; color: var(--blue-dark); background: transparent; font-size: 13px; font-weight: 800; text-align: left; }
+    .testament-toggle:hover, .testament-toggle.active { background: var(--blue-soft); }
+    .testament-toggle span:last-child { color: var(--muted); font-size: 12px; font-weight: 650; }
+    .book-list { display: none; max-height: 250px; overflow: auto; padding: 4px 8px 10px; }
+    .book-list.open { display: block; }
+    .book-link { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; border-radius: 7px; padding: 6px 9px; color: var(--ink); background: transparent; font-size: 13px; text-align: left; }
+    .book-link:hover, .book-link.active { color: var(--blue-dark); background: #f3f7f9; }
+    .book-link small { color: var(--muted); }
+
+    .chapter-card { min-height: 540px; }
+    .chapter-card .card-head { align-items: center; }
+    .chapter-card h3 { font-size: 24px; }
+    .chapter-card .card-head p { max-width: 480px; }
+    .book-progress { display: grid; gap: 5px; min-width: 150px; text-align: right; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .book-progress .meter { width: 150px; }
+    .chapter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(53px, 1fr)); gap: 8px; padding: 8px 20px 24px; }
+    .chapter { position: relative; min-height: 48px; border: 1px solid #d9dfe2; border-radius: 9px; color: var(--ink); background: #fff; font-size: 14px; font-weight: 800; }
+    .chapter:hover { border-color: var(--blue); color: var(--blue); }
+    .chapter.selected { color: var(--blue-dark); border-color: var(--blue); background: var(--blue-soft); box-shadow: inset 0 0 0 1px rgba(29,93,135,.15); }
+    .chapter.complete { color: var(--green); border-color: #a9d8bd; background: var(--green-soft); }
+    .chapter.complete::after { content: "✓"; position: absolute; top: 2px; right: 5px; color: var(--green); font-size: 11px; }
+    .chapter.complete.selected { background: #d9f0e3; }
+    .chapter-hint { display: flex; gap: 17px; flex-wrap: wrap; padding: 14px 20px 3px; border-top: 1px solid #eee9df; color: var(--muted); font-size: 12px; }
+    .legend { display: inline-flex; gap: 6px; align-items: center; }
+    .legend i { width: 11px; height: 11px; border: 1px solid #d9dfe2; border-radius: 3px; background: #fff; }
+    .legend i.pick { border-color: var(--blue); background: var(--blue-soft); }
+    .legend i.done { border-color: #a9d8bd; background: var(--green-soft); }
+
+    .reader { margin-top: 20px; overflow: hidden; }
+    .reader-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 18px 20px; color: #fff; background: var(--blue-dark); }
+    .reader-top h3 { color: #fff; }
+    .reader-top p { margin: 2px 0 0; color: #c6dbe7; font-size: 12px; }
+    .reader-content { padding: 23px 24px; min-height: 125px; }
+    .reader-content .intro { color: var(--muted); margin: 0; }
+    .reader-content blockquote { margin: 0; padding: 0; color: #2e4050; font: 20px/1.75 Georgia, "Times New Roman", serif; }
+    .reader-content .chapter-note { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+    .reader-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .reader-actions .button { white-space: nowrap; }
+    .reader-complete { color: var(--blue-dark); background: #fff; border-color: #fff; }
+    .reader-loader, .reader-error { display: grid; place-items: center; min-height: 170px; color: var(--muted); text-align: center; }
+    .reader-error b { display: block; margin-bottom: 4px; color: var(--ink); }
+    .reader-error .button { margin-top: 12px; }
+    .reader-status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+    .reader-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .verse-list { display: grid; gap: 16px; max-width: 760px; }
+    .verse { margin: 0; color: #263b4b; font: 20px/1.75 Georgia, "Times New Roman", serif; }
+    .verse-number { display: inline-block; min-width: 25px; margin-right: 5px; color: var(--blue); font: 800 12px/1 Inter, sans-serif; vertical-align: .22em; }
+
+    .report-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 18px 20px; border-bottom: 1px solid #eee9df; }
+    .filter-group { display: flex; gap: 6px; }
+    .filter { border: 1px solid #d8dde0; border-radius: 7px; padding: 6px 9px; color: var(--muted); background: #fff; font-size: 12px; font-weight: 750; }
+    .filter.active { color: #fff; border-color: var(--blue); background: var(--blue); }
+    .report-summary { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid #eee9df; }
+    .report-stat { padding: 17px 20px; border-right: 1px solid #eee9df; }
+    .report-stat:last-child { border: 0; }
+    .report-stat span { display: block; color: var(--muted); font-size: 12px; }
+    .report-stat b { display: block; margin-top: 2px; font: 700 25px/1.2 Georgia, serif; color: var(--blue-dark); }
+    .history-list { min-height: 250px; }
+    .history-row { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid #eee9df; }
+    .history-row:last-child { border-bottom: 0; }
+    .history-date { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 10px; color: var(--blue-dark); background: var(--blue-soft); text-align: center; }
+    .history-date b { display: block; font-size: 17px; line-height: 1; }
+    .history-date small { display: block; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    .history-row strong { display: block; }
+    .history-row span { color: var(--muted); font-size: 12px; }
+    .history-tag { border-radius: 99px; padding: 4px 8px; color: var(--green); background: var(--green-soft); font-size: 11px; font-weight: 800; }
+    .empty-history { display: grid; place-items: center; min-height: 250px; padding: 28px; color: var(--muted); text-align: center; }
+    .empty-history b { display: block; color: var(--ink); font: 700 20px Georgia, serif; }
+
+    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 5; max-width: min(360px, calc(100vw - 40px)); transform: translateY(100px); opacity: 0; border-radius: 11px; padding: 12px 15px; color: #fff; background: var(--blue-dark); box-shadow: 0 10px 28px rgba(0,0,0,.2); font-weight: 650; transition: .25s ease; pointer-events: none; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    @media (max-width: 820px) {
+      .topbar, .dashboard, .plan-layout { grid-template-columns: 1fr; display: grid; }
+      .preferences { min-width: 0; }
+      .book-nav { position: static; }
+      .book-list.open { display: grid; grid-template-columns: repeat(2, 1fr); max-height: 180px; }
+      .recent-list { grid-template-columns: repeat(2, 1fr); }
+      .recent-day:nth-child(2) { border-right: 0; }
+      .recent-day:nth-child(-n+2) { border-bottom: 1px solid #eee9df; }
+    }
+    @media (max-width: 520px) {
+      .site-header { padding-top: 18px; padding-bottom: 18px; }
+      .saved-note { display: none; }
+      .brand p, .greeting p, .recent-card { display: none; }
+      main { padding: 17px 13px 36px; }
+      .greeting h2 { font-size: 24px; }
+      .preferences { grid-template-columns: 1fr; }
+      .card-head { padding-left: 16px; padding-right: 16px; }
+      .today-list, .actions, .summary-body, .chapter-grid, .chapter-hint, .reader-content { padding-left: 16px; padding-right: 16px; }
+      .chapter-grid { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 7px; }
+      .chapter-card .card-head { align-items: flex-start; }
+      .book-progress { min-width: 90px; }
+      .book-progress .meter { width: 90px; }
+      .reader-top { align-items: flex-start; flex-direction: column; }
+      .reader-actions { width: 100%; }
+      .reader-actions .button { flex: 1; text-align: center; }
+      .reader-content { min-height: 300px; padding-top: 20px; padding-bottom: 92px; }
+      .verse { font-size: 19px; line-height: 1.82; }
+      .tabs { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; justify-content: space-around; gap: 2px; margin: 0; padding: 7px max(12px, env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-radius: 0; box-shadow: 0 -5px 18px rgba(20, 45, 60, .13); }
+      .tab { flex: 1; min-width: 0; padding: 9px 6px; font-size: 11px; }
+      main { padding-bottom: 92px; }
+      .report-toolbar { align-items: flex-start; flex-direction: column; }
+      .report-summary { grid-template-columns: 1fr; }
+      .report-stat { padding: 12px 16px; border-right: 0; border-bottom: 1px solid #eee9df; }
+      .report-stat:last-child { border-bottom: 0; }
+      .history-row { grid-template-columns: 48px 1fr; padding: 13px 16px; gap: 10px; }
+      .history-tag { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand-row">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✦</div>
+        <div>
+          <h1>Daily Bread</h1>
+          <p>Your personal Bible reading companion</p>
+        </div>
+      </div>
+      <div class="saved-note">Progress saved on this device</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="topbar" aria-label="Reading preferences">
+      <div class="greeting">
+        <span class="eyebrow" id="todayLabel">Today</span>
+        <h2>Walk through the Word.</h2>
+        <p>Choose chapters for today, read at your pace, and celebrate every step.</p>
+      </div>
+      <div class="preferences">
+        <div class="select-field">
+          <label for="language">Reading language</label>
+          <select id="language" aria-label="Reading language">
+            <option value="en">English</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+          </select>
+        </div>
+        <div class="select-field">
+          <label for="version">Bible version</label>
+          <select id="version" aria-label="Bible version"></select>
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Bible reader sections">
+      <button class="tab" role="tab" aria-selected="true" aria-controls="todayPanel" id="todayTab">Today</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="planPanel" id="planTab">Bible</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="reportPanel" id="reportTab">Report</button>
+    </nav>
+
+    <section class="panel active" id="todayPanel" role="tabpanel" aria-labelledby="todayTab">
+      <div class="dashboard">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h3>Today’s reading</h3>
+              <p>Build a gentle reading list for <span id="friendlyDate"></span>.</p>
+            </div>
+            <span class="date-pill" id="todayShortDate"></span>
+          </div>
+          <div class="today-list" id="todayList"></div>
+          <div class="actions">
+            <button class="button secondary" id="openReading" type="button" disabled>Open selected chapter</button>
+            <button class="button complete" id="completeReading" type="button" disabled>Mark selected complete</button>
+          </div>
+        </article>
+
+        <aside class="card summary-card">
+          <div class="card-head">
+            <div>
+              <h3>Your journey</h3>
+              <p>Every completed chapter counts.</p>
+            </div>
+          </div>
+          <div class="summary-body">
+            <div class="big-progress"><b id="overallPercent">0%</b><span id="overallCount">0 of 1,189 chapters</span></div>
+            <div class="meter" aria-label="Overall Bible progress"><span id="overallMeter"></span></div>
+            <div class="testament-progress">
+              <div class="progress-line"><span>Old Testament</span><small id="oldCount">0 / 929</small><div class="meter"><span id="oldMeter"></span></div></div>
+              <div class="progress-line"><span>New Testament</span><small id="newCount">0 / 260</small><div class="meter"><span id="newMeter"></span></div></div>
+            </div>
+            <div class="motivation" id="motivation">Begin with one chapter today. Small, faithful steps build a lifelong habit.</div>
+          </div>
+        </aside>
+
+        <article class="card recent-card">
+          <div class="card-head">
+            <div>
+              <h3>Your recent rhythm</h3>
+              <p>A quick view of chapters completed each day.</p>
+            </div>
+          </div>
+          <div class="recent-list" id="recentList"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="planPanel" role="tabpanel" aria-labelledby="planTab">
+      <div class="plan-layout">
+        <aside class="card book-nav" aria-label="Bible books">
+          <h3>Select a book</h3>
+          <button class="testament-toggle active" type="button" data-testament="old">Old Testament <span>39 books</span></button>
+          <div class="book-list open" id="oldBooks"></div>
+          <button class="testament-toggle" type="button" data-testament="new">New Testament <span>27 books</span></button>
+          <div class="book-list" id="newBooks"></div>
+        </aside>
+        <div>
+          <article class="card chapter-card">
+            <div class="card-head">
+              <div>
+                <span class="eyebrow" id="selectedTestament">Old Testament</span>
+                <h3 id="bookTitle">Genesis</h3>
+                <p id="bookDescription">Select one or more chapters to add them to today’s reading.</p>
+              </div>
+              <div class="book-progress"><span id="bookCount">0 of 50 complete</span><div class="meter"><span id="bookMeter"></span></div></div>
+            </div>
+            <div class="chapter-grid" id="chapterGrid" aria-label="Genesis chapters"></div>
+            <div class="chapter-hint">
+              <span class="legend"><i></i> Not started</span>
+              <span class="legend"><i class="pick"></i> Selected for today</span>
+              <span class="legend"><i class="done"></i> Completed</span>
+            </div>
+          </article>
+          <article class="card reader" id="reader">
+            <div class="reader-top">
+              <div>
+                <h3 id="readerTitle">Chapter reader</h3>
+                <p id="readerSubtitle">Select a chapter, then open it from Today’s reading.</p>
+              </div>
+              <div class="reader-actions">
+                <button class="button reader-complete" id="readerComplete" type="button" disabled>Mark complete</button>
+              </div>
+            </div>
+            <div class="reader-content" id="readerContent">
+              <p class="intro">Choose a chapter from your reading list. Its verses will be displayed right here.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="reportPanel" role="tabpanel" aria-labelledby="reportTab">
+      <article class="card">
+        <div class="report-toolbar">
+          <div>
+            <h3>Reading report</h3>
+            <p style="margin:3px 0 0;color:var(--muted);font-size:13px">Your completed chapters, recorded by date.</p>
+          </div>
+          <div class="filter-group" aria-label="Report period">
+            <button class="filter active" type="button" data-filter="all">All time</button>
+            <button class="filter" type="button" data-filter="30">30 days</button>
+            <button class="filter" type="button" data-filter="7">7 days</button>
+          </div>
+        </div>
+        <div class="report-summary">
+          <div class="report-stat"><span>Chapters completed</span><b id="reportCompleted">0</b></div>
+          <div class="report-stat"><span>Reading days</span><b id="reportDays">0</b></div>
+          <div class="report-stat"><span>Current streak</span><b id="reportStreak">0 days</b></div>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* All chapter counts are stored locally. Progress and history are saved in this browser's localStorage. */
+    const books = [
+      { t: 'old', n: 'Genesis', c: 50, abbr: 'GEN' }, { t: 'old', n: 'Exodus', c: 40, abbr: 'EXO' }, { t: 'old', n: 'Leviticus', c: 27, abbr: 'LEV' }, { t: 'old', n: 'Numbers', c: 36, abbr: 'NUM' }, { t: 'old', n: 'Deuteronomy', c: 34, abbr: 'DEU' }, { t: 'old', n: 'Joshua', c: 24, abbr: 'JOS' }, { t: 'old', n: 'Judges', c: 21, abbr: 'JDG' }, { t: 'old', n: 'Ruth', c: 4, abbr: 'RUT' }, { t: 'old', n: '1 Samuel', c: 31, abbr: '1SA' }, { t: 'old', n: '2 Samuel', c: 24, abbr: '2SA' }, { t: 'old', n: '1 Kings', c: 22, abbr: '1KI' }, { t: 'old', n: '2 Kings', c: 25, abbr: '2KI' }, { t: 'old', n: '1 Chronicles', c: 29, abbr: '1CH' }, { t: 'old', n: '2 Chronicles', c: 36, abbr: '2CH' }, { t: 'old', n: 'Ezra', c: 10, abbr: 'EZR' }, { t: 'old', n: 'Nehemiah', c: 13, abbr: 'NEH' }, { t: 'old', n: 'Esther', c: 10, abbr: 'EST' }, { t: 'old', n: 'Job', c: 42, abbr: 'JOB' }, { t: 'old', n: 'Psalms', c: 150, abbr: 'PSA' }, { t: 'old', n: 'Proverbs', c: 31, abbr: 'PRO' }, { t: 'old', n: 'Ecclesiastes', c: 12, abbr: 'ECC' }, { t: 'old', n: 'Song of Solomon', c: 8, abbr: 'SNG' }, { t: 'old', n: 'Isaiah', c: 66, abbr: 'ISA' }, { t: 'old', n: 'Jeremiah', c: 52, abbr: 'JER' }, { t: 'old', n: 'Lamentations', c: 5, abbr: 'LAM' }, { t: 'old', n: 'Ezekiel', c: 48, abbr: 'EZK' }, { t: 'old', n: 'Daniel', c: 12, abbr: 'DAN' }, { t: 'old', n: 'Hosea', c: 14, abbr: 'HOS' }, { t: 'old', n: 'Joel', c: 3, abbr: 'JOL' }, { t: 'old', n: 'Amos', c: 9, abbr: 'AMO' }, { t: 'old', n: 'Obadiah', c: 1, abbr: 'OBA' }, { t: 'old', n: 'Jonah', c: 4, abbr: 'JON' }, { t: 'old', n: 'Micah', c: 7, abbr: 'MIC' }, { t: 'old', n: 'Nahum', c: 3, abbr: 'NAM' }, { t: 'old', n: 'Habakkuk', c: 3, abbr: 'HAB' }, { t: 'old', n: 'Zephaniah', c: 3, abbr: 'ZEP' }, { t: 'old', n: 'Haggai', c: 2, abbr: 'HAG' }, { t: 'old', n: 'Zechariah', c: 14, abbr: 'ZEC' }, { t: 'old', n: 'Malachi', c: 4, abbr: 'MAL' },
+      { t: 'new', n: 'Matthew', c: 28, abbr: 'MAT' }, { t: 'new', n: 'Mark', c: 16, abbr: 'MRK' }, { t: 'new', n: 'Luke', c: 24, abbr: 'LUK' }, { t: 'new', n: 'John', c: 21, abbr: 'JHN' }, { t: 'new', n: 'Acts', c: 28, abbr: 'ACT' }, { t: 'new', n: 'Romans', c: 16, abbr: 'ROM' }, { t: 'new', n: '1 Corinthians', c: 16, abbr: '1CO' }, { t: 'new', n: '2 Corinthians', c: 13, abbr: '2CO' }, { t: 'new', n: 'Galatians', c: 6, abbr: 'GAL' }, { t: 'new', n: 'Ephesians', c: 6, abbr: 'EPH' }, { t: 'new', n: 'Philippians', c: 4, abbr: 'PHP' }, { t: 'new', n: 'Colossians', c: 4, abbr: 'COL' }, { t: 'new', n: '1 Thessalonians', c: 5, abbr: '1TH' }, { t: 'new', n: '2 Thessalonians', c: 3, abbr: '2TH' }, { t: 'new', n: '1 Timothy', c: 6, abbr: '1TI' }, { t: 'new', n: '2 Timothy', c: 4, abbr: '2TI' }, { t: 'new', n: 'Titus', c: 3, abbr: 'TIT' }, { t: 'new', n: 'Philemon', c: 1, abbr: 'PHM' }, { t: 'new', n: 'Hebrews', c: 13, abbr: 'HEB' }, { t: 'new', n: 'James', c: 5, abbr: 'JAS' }, { t: 'new', n: '1 Peter', c: 5, abbr: '1PE' }, { t: 'new', n: '2 Peter', c: 3, abbr: '2PE' }, { t: 'new', n: '1 John', c: 5, abbr: '1JN' }, { t: 'new', n: '2 John', c: 1, abbr: '2JN' }, { t: 'new', n: '3 John', c: 1, abbr: '3JN' }, { t: 'new', n: 'Jude', c: 1, abbr: 'JUD' }, { t: 'new', n: 'Revelation', c: 22, abbr: 'REV' }
+    ];
+
+    const versions = {
+      en: [
+        { id: 'KJV', name: 'King James Version (KJV)', api: 'en-kjv' },
+        { id: 'ASV', name: 'American Standard Version (ASV)', api: 'en-asv' }
+      ],
+      ta: [
+        { id: 'IRVTam', name: 'Indian Revised Version — Tamil', api: 'ta-irvtam' }
+      ]
+    };
+
+    const storageKey = 'daily-bread-bible-tracker-v1';
+    const defaultState = { language: 'en', version: 'KJV', completed: {}, history: [], selected: [], activeBook: 'Genesis', readerChapter: null };
+    let state = loadState();
+    let reportFilter = 'all';
+    let toastTimer;
+
+    const $ = (selector) => document.querySelector(selector);
+    const today = new Date();
+    const dateKey = (date = new Date()) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+    const chapterId = (book, chapter) => `${book}|${chapter}`;
+    const bookFor = (name) => books.find(book => book.n === name);
+    const chapterLabel = (id) => { const [book, chapter] = id.split('|'); return `${book} ${chapter}`; };
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (!saved) return { ...defaultState };
+        return { ...defaultState, ...saved, completed: saved.completed || {}, history: saved.history || [], selected: saved.selected || [] };
+      } catch { return { ...defaultState }; }
+    }
+
+    function saveState() {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    }
+
+    function formatDate(date, options) {
+      return new Intl.DateTimeFormat(state.language === 'ta' ? 'ta-IN' : 'en-US', options).format(date);
+    }
+
+    function showToast(message) {
+      const toast = $('#toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function setMeter(element, value) { element.style.width = `${Math.min(100, Math.max(0, value))}%`; }
+    function percentage(count, total) { return total ? Math.round(count / total * 100) : 0; }
+    function completedIds() { return Object.keys(state.completed); }
+    function completedInTestament(testament) { return completedIds().filter(id => bookFor(id.split('|')[0])?.t === testament).length; }
+    function selectedItems() { return state.selected.filter(id => { const [book, ch] = id.split('|'); return bookFor(book) && Number(ch); }); }
+
+    function renderPreferences() {
+      $('#language').value = state.language;
+      const versionSelect = $('#version');
+      versionSelect.innerHTML = versions[state.language].map(item => `<option value="${item.id}">${item.name}</option>`).join('');
+      if (!versions[state.language].some(item => item.id === state.version)) state.version = versions[state.language][0].id;
+      versionSelect.value = state.version;
+    }
+
+    function renderDates() {
+      $('#todayLabel').textContent = formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' });
+      $('#friendlyDate').textContent = formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' });
+      $('#todayShortDate').textContent = formatDate(today, { month: 'short', day: 'numeric' });
+    }
+
+    function renderToday() {
+      const list = $('#todayList');
+      const selected = selectedItems();
+      if (!selected.length) {
+        list.innerHTML = `<div class="empty-reading"><div><strong>No chapters selected yet.</strong><br><span>Open the Bible tab to create today’s reading list.</span></div></div>`;
+      } else {
+        list.innerHTML = selected.map(id => {
+          const done = Boolean(state.completed[id]);
+          return `<div class="reading-item"><div><strong>${chapterLabel(id)}</strong><span>${done ? 'Completed — ready to review' : 'Ready to read'} · ${currentVersion().id}</span></div><button class="remove-selection" data-remove="${id}" type="button" aria-label="Remove ${chapterLabel(id)} from today’s list">×</button></div>`;
+        }).join('');
+      }
+      const incomplete = selected.filter(id => !state.completed[id]);
+      $('#openReading').disabled = !selected.length;
+      $('#completeReading').disabled = !incomplete.length;
+      $('#completeReading').textContent = incomplete.length ? `Mark ${incomplete.length === 1 ? 'chapter' : `${incomplete.length} chapters`} complete` : 'All selected chapters complete';
+    }
+
+    function renderProgress() {
+      const overall = completedIds().length;
+      const old = completedInTestament('old');
+      const newer = completedInTestament('new');
+      const totalPercent = percentage(overall, 1189);
+      $('#overallPercent').textContent = `${totalPercent}%`;
+      $('#overallCount').textContent = `${overall.toLocaleString()} of 1,189 chapters`;
+      $('#oldCount').textContent = `${old} / 929`;
+      $('#newCount').textContent = `${newer} / 260`;
+      setMeter($('#overallMeter'), totalPercent);
+      setMeter($('#oldMeter'), percentage(old, 929));
+      setMeter($('#newMeter'), percentage(newer, 260));
+      const todayTotal = state.history.filter(entry => entry.date === dateKey()).length;
+      $('#motivation').textContent = todayTotal ? `Wonderful — ${todayTotal} ${todayTotal === 1 ? 'chapter' : 'chapters'} completed today. Keep growing in the Word.` : overall ? 'Your journey is underway. Select another chapter whenever you are ready.' : 'Begin with one chapter today. Small, faithful steps build a lifelong habit.';
+    }
+
+    function renderRecent() {
+      const list = $('#recentList');
+      const days = [...Array(4)].map((_, i) => { const day = new Date(); day.setDate(day.getDate() - (3 - i)); return day; });
+      list.innerHTML = days.map(day => {
+        const key = dateKey(day);
+        const count = state.history.filter(entry => entry.date === key).length;
+        const label = key === dateKey() ? 'Today' : formatDate(day, { weekday: 'short' });
+        return `<div class="recent-day"><span class="week-day">${label}</span><b>${count}</b><small>${count === 1 ? 'chapter read' : 'chapters read'}</small></div>`;
+      }).join('');
+    }
+
+    function renderBooks() {
+      for (const testament of ['old', 'new']) {
+        const container = $(`#${testament}Books`);
+        container.innerHTML = books.filter(book => book.t === testament).map(book => {
+          const completed = Array.from({ length: book.c }, (_, i) => chapterId(book.n, i + 1)).filter(id => state.completed[id]).length;
+          return `<button type="button" class="book-link ${state.activeBook === book.n ? 'active' : ''}" data-book="${book.n}"><span>${book.n}</span><small>${completed}/${book.c}</small></button>`;
+        }).join('');
+      }
+    }
+
+    function renderChapters() {
+      const book = bookFor(state.activeBook) || books[0];
+      state.activeBook = book.n;
+      const finished = Array.from({ length: book.c }, (_, i) => chapterId(book.n, i + 1)).filter(id => state.completed[id]).length;
+      $('#selectedTestament').textContent = book.t === 'old' ? 'Old Testament' : 'New Testament';
+      $('#bookTitle').textContent = book.n;
+      $('#bookDescription').textContent = `Choose chapters from ${book.n}. Green chapters have already been marked complete.`;
+      $('#bookCount').textContent = `${finished} of ${book.c} complete`;
+      setMeter($('#bookMeter'), percentage(finished, book.c));
+      $('#chapterGrid').setAttribute('aria-label', `${book.n} chapters`);
+      $('#chapterGrid').innerHTML = Array.from({ length: book.c }, (_, i) => {
+        const id = chapterId(book.n, i + 1);
+        const classes = ['chapter', state.selected.includes(id) ? 'selected' : '', state.completed[id] ? 'complete' : ''].filter(Boolean).join(' ');
+        return `<button class="${classes}" type="button" data-chapter="${id}" aria-pressed="${state.selected.includes(id)}" title="${state.selected.includes(id) ? 'Remove from' : 'Add to'} today’s reading">${i + 1}</button>`;
+      }).join('');
+    }
+
+    function currentVersion() { return versions[state.language].find(item => item.id === state.version) || versions[state.language][0]; }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
+    }
+
+    function bookSlug(book) {
+      return book.toLowerCase().replaceAll(' ', '-');
+    }
+
+    function extractVerses(data) {
+      const choices = [data, data?.verses, data?.chapter?.verses, data?.chapter?.content, data?.data, data?.data?.verses];
+      const verses = choices.find(value => Array.isArray(value));
+      if (!verses) return [];
+      return verses.map((verse, index) => ({
+        number: verse.verse ?? verse.number ?? verse.id ?? index + 1,
+        text: verse.text ?? verse.content ?? verse.verseText ?? ''
+      })).filter(verse => String(verse.text).trim());
+    }
+
+    async function openChapter(id) {
+      const [book, chapter] = id.split('|');
+      const version = currentVersion();
+      state.readerChapter = id;
+      saveState();
+      $('#readerTitle').textContent = `${book} ${chapter}`;
+      $('#readerSubtitle').textContent = `${version.name} · ${state.language === 'ta' ? 'Tamil' : 'English'}`;
+      $('#readerComplete').disabled = true;
+      $('#readerComplete').textContent = state.completed[id] ? 'Completed' : 'Mark complete';
+      $('#readerContent').innerHTML = `<div class="reader-loader"><div><strong>Loading ${escapeHtml(book)} ${escapeHtml(chapter)}…</strong><br><span>This takes only a moment.</span></div></div>`;
+      activateTab('plan');
+      setTimeout(() => $('#reader').scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+
+      try {
+        const source = `https://cdn.jsdelivr.net/gh/wldeh/bible-api/bibles/${version.api}/books/${bookSlug(book)}/chapters/${chapter}.json`;
+        const response = await fetch(source);
+        if (!response.ok) throw new Error(`Reader returned ${response.status}`);
+        const verses = extractVerses(await response.json());
+        if (!verses.length) throw new Error('No verse content was returned');
+        if (state.readerChapter !== id || currentVersion().api !== version.api) return;
+        $('#readerContent').innerHTML = `<div class="reader-status">Reading in this app</div><div class="verse-list">${verses.map(verse => `<p class="verse"><sup class="verse-number">${escapeHtml(verse.number)}</sup>${escapeHtml(verse.text)}</p>`).join('')}</div>`;
+        $('#readerComplete').disabled = Boolean(state.completed[id]);
+      } catch (error) {
+        if (state.readerChapter !== id || currentVersion().api !== version.api) return;
+        $('#readerContent').innerHTML = `<div class="reader-error"><div><b>Unable to load this chapter.</b><span>Check your connection and try again.</span><br><button class="button secondary" id="retryReader" type="button">Try again</button></div></div>`;
+      }
+    }
+
+    function toggleChapter(id) {
+      if (state.selected.includes(id)) state.selected = state.selected.filter(item => item !== id);
+      else state.selected.push(id);
+      saveState();
+      renderAll();
+    }
+
+    function recordCompletion(ids) {
+      const toComplete = ids.filter(id => !state.completed[id]);
+      if (!toComplete.length) return [];
+      const now = new Date();
+      toComplete.forEach(id => {
+        state.completed[id] = { date: dateKey(now), timestamp: now.toISOString() };
+        state.history.unshift({ id, date: dateKey(now), timestamp: now.toISOString(), language: state.language, version: state.version });
+      });
+      saveState();
+      return toComplete;
+    }
+
+    function markSelectedComplete() {
+      const toComplete = recordCompletion(selectedItems());
+      if (!toComplete.length) return;
+      renderAll();
+      showToast(`${toComplete.length} ${toComplete.length === 1 ? 'chapter has' : 'chapters have'} been marked complete. Well done!`);
+    }
+
+    function markReaderComplete() {
+      if (!state.readerChapter) return;
+      const completed = recordCompletion([state.readerChapter]);
+      if (!completed.length) return;
+      renderAll();
+      $('#readerComplete').disabled = true;
+      $('#readerComplete').textContent = 'Completed';
+      showToast(`${chapterLabel(state.readerChapter)} marked complete.`);
+    }
+
+    function filteredHistory() {
+      if (reportFilter === 'all') return state.history;
+      const since = new Date();
+      since.setHours(0, 0, 0, 0);
+      since.setDate(since.getDate() - (Number(reportFilter) - 1));
+      return state.history.filter(entry => new Date(`${entry.date}T00:00:00`) >= since);
+    }
+
+    function streak() {
+      const readingDays = new Set(state.history.map(item => item.date));
+      let current = new Date();
+      if (!readingDays.has(dateKey(current))) current.setDate(current.getDate() - 1);
+      let days = 0;
+      while (readingDays.has(dateKey(current))) { days++; current.setDate(current.getDate() - 1); }
+      return days;
+    }
+
+    function renderReport() {
+      const rows = filteredHistory();
+      $('#reportCompleted').textContent = rows.length;
+      $('#reportDays').textContent = new Set(rows.map(row => row.date)).size;
+      const currentStreak = streak();
+      $('#reportStreak').textContent = `${currentStreak} ${currentStreak === 1 ? 'day' : 'days'}`;
+      const history = $('#historyList');
+      if (!rows.length) {
+        history.innerHTML = `<div class="empty-history"><div><b>Your reading report will appear here.</b><span>Complete a chapter to start building your history.</span></div></div>`;
+        return;
+      }
+      history.innerHTML = rows.map(row => {
+        const date = new Date(`${row.date}T12:00:00`);
+        const versionName = versions[row.language]?.find(item => item.id === row.version)?.id || row.version;
+        const time = new Intl.DateTimeFormat(state.language === 'ta' ? 'ta-IN' : 'en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(row.timestamp));
+        return `<div class="history-row"><div class="history-date"><b>${date.getDate()}</b><small>${new Intl.DateTimeFormat('en-US', { month: 'short' }).format(date)}</small></div><div><strong>${chapterLabel(row.id)}</strong><span>${versionName} · completed at ${time}</span></div><span class="history-tag">Completed</span></div>`;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderPreferences();
+      renderDates();
+      renderToday();
+      renderProgress();
+      renderRecent();
+      renderBooks();
+      renderChapters();
+      renderReport();
+    }
+
+    function activateTab(name) {
+      const ids = { today: 'today', plan: 'plan', report: 'report' };
+      Object.entries(ids).forEach(([key, prefix]) => {
+        const active = key === name;
+        $(`#${prefix}Tab`).setAttribute('aria-selected', active);
+        $(`#${prefix}Panel`).classList.toggle('active', active);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.addEventListener('click', (event) => {
+      const tab = event.target.closest('.tab');
+      if (tab) { activateTab(tab.id.replace('Tab', '')); return; }
+      const testamentToggle = event.target.closest('.testament-toggle');
+      if (testamentToggle) {
+        const testament = testamentToggle.dataset.testament;
+        document.querySelectorAll('.testament-toggle').forEach(button => button.classList.toggle('active', button === testamentToggle));
+        document.querySelectorAll('.book-list').forEach(list => list.classList.toggle('open', list.id === `${testament}Books`));
+        return;
+      }
+      const bookButton = event.target.closest('[data-book]');
+      if (bookButton) { state.activeBook = bookButton.dataset.book; saveState(); renderBooks(); renderChapters(); return; }
+      const chapterButton = event.target.closest('[data-chapter]');
+      if (chapterButton) { toggleChapter(chapterButton.dataset.chapter); return; }
+      const remove = event.target.closest('[data-remove]');
+      if (remove) { state.selected = state.selected.filter(id => id !== remove.dataset.remove); saveState(); renderAll(); return; }
+      const retry = event.target.closest('#retryReader');
+      if (retry && state.readerChapter) { openChapter(state.readerChapter); return; }
+      const filter = event.target.closest('[data-filter]');
+      if (filter) { reportFilter = filter.dataset.filter; document.querySelectorAll('.filter').forEach(button => button.classList.toggle('active', button === filter)); renderReport(); }
+    });
+
+    $('#language').addEventListener('change', (event) => {
+      state.language = event.target.value;
+      state.version = versions[state.language][0].id;
+      saveState();
+      renderAll();
+      if (state.readerChapter) openChapter(state.readerChapter);
+      showToast(`Language changed to ${state.language === 'ta' ? 'Tamil' : 'English'}.`);
+    });
+    $('#version').addEventListener('change', (event) => {
+      state.version = event.target.value;
+      saveState();
+      renderToday();
+      if (state.readerChapter) openChapter(state.readerChapter);
+      showToast(`Version changed to ${currentVersion().id}.`);
+    });
+    $('#openReading').addEventListener('click', () => { const first = selectedItems()[0]; if (first) openChapter(first); });
+    $('#completeReading').addEventListener('click', markSelectedComplete);
+    $('#readerComplete').addEventListener('click', markReaderComplete);
+
+    renderAll();
+  </script>
+</body>
+</html>
